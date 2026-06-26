@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ネイル シフト表（閲覧用）</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Hiragino Sans', 'Meiryo', sans-serif; background: #fdf6f9; color: #333; font-size: 13px; }
+  .app { max-width: 1200px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 18px; color: #c0639a; margin-bottom: 6px; font-weight: bold; }
+  .subtitle { font-size: 12px; color: #aaa; margin-bottom: 14px; }
+
+  .controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; background: #fff; padding: 12px; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+  .controls label { font-size: 13px; color: #666; }
+  .controls input[type=month] { border: 1px solid #ddd; border-radius: 6px; padding: 5px 8px; font-size: 13px; }
+  .btn { padding: 6px 14px; border: none; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: bold; }
+  .btn-secondary { background: #f0e0eb; color: #c0639a; }
+  .btn-secondary:hover { background: #e0c8d8; }
+
+  .toast { position: fixed; top: 16px; right: 16px; background: #333; color: #fff; padding: 10px 18px; border-radius: 8px; font-size: 13px; z-index: 999; display: none; }
+  .toast.success { background: #4caf7d; }
+  .toast.error { background: #f44336; }
+  .toast.show { display: block; }
+  .loading-bar { height: 3px; background: #c0639a; width: 0; transition: width 0.3s; position: fixed; top: 0; left: 0; z-index: 1000; }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; background: #fff; padding: 10px 12px; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+  .legend-item { display: flex; align-items: center; gap: 5px; font-size: 12px; }
+  .legend-badge { width: 32px; height: 18px; border-radius: 4px; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 10px; font-weight: bold; }
+
+  .shift-table-wrapper { overflow-x: auto; background: #fff; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); margin-bottom: 14px; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { border: 1px solid #f0dae8; text-align: center; padding: 5px 3px; font-size: 12px; }
+  th { background: #f9edf5; color: #a0407a; font-weight: bold; }
+  th.date-header { min-width: 36px; }
+  td.staff-name { text-align: left; padding-left: 8px; font-weight: bold; white-space: nowrap; background: #fdf5fb; min-width: 90px; }
+  td.shift-cell { min-width: 36px; }
+  th.sun-col { color: #e05; }
+  th.sat-col { color: #36b; }
+  td.sun-cell { background: #fff5f5; }
+  td.sat-cell { background: #f5f5ff; }
+  .shift-badge { display: inline-block; border-radius: 4px; padding: 2px 4px; font-size: 11px; font-weight: bold; color: #fff; }
+  .count-cell { font-weight: bold; color: #c0639a; background: #fdf5fb; }
+
+  .summary { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  .summary-card { background: #fff; border-radius: 8px; padding: 10px 14px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); flex: 1; min-width: 110px; }
+  .summary-card .s-label { font-size: 11px; color: #999; margin-bottom: 2px; }
+  .summary-card .s-value { font-size: 20px; font-weight: bold; color: #c0639a; }
+  .summary-card .s-detail { font-size: 10px; color: #bbb; margin-top: 2px; }
+
+  .readonly-badge { display: inline-block; background: #eee; color: #999; border-radius: 6px; padding: 2px 8px; font-size: 11px; margin-left: 8px; vertical-align: middle; }
+
+  @media print {
+    .controls, .legend, .summary, .toast, .loading-bar { display: none !important; }
+    .shift-table-wrapper { box-shadow: none; }
+  }
+</style>
+</head>
+<body>
+<div class="loading-bar" id="loadingBar"></div>
+<div class="toast" id="toast"></div>
+<div class="app">
+  <h1>💅 ネイル業務委託 シフト表 <span class="readonly-badge">閲覧専用</span></h1>
+  <p class="subtitle">※ このページはシフトの確認用です。編集はできません。</p>
+
+  <div class="controls">
+    <label>年月：</label>
+    <input type="month" id="monthPicker" onchange="loadMonth()" />
+    <button class="btn btn-secondary" onclick="loadMonth()">🔄 最新を読み込む</button>
+    <button class="btn btn-secondary" onclick="window.print()">🖨 印刷</button>
+  </div>
+
+  <div class="legend">
+    <strong style="font-size:12px;color:#888;margin-right:4px">凡例：</strong>
+    <div class="legend-item"><div class="legend-badge" style="background:#4caf7d">出</div> 出勤</div>
+    <div class="legend-item"><div class="legend-badge" style="background:#2196f3">AM</div> 午前のみ</div>
+    <div class="legend-item"><div class="legend-badge" style="background:#ff9800">PM</div> 午後のみ</div>
+    <div class="legend-item"><div class="legend-badge" style="background:#9c27b0">特</div> 特別出勤</div>
+    <div class="legend-item"><div class="legend-badge" style="background:#f44336">休</div> 休み</div>
+    <div class="legend-item"><div class="legend-badge" style="background:#9e9e9e">有</div> 有給</div>
+    <div class="legend-item"><div class="legend-badge" style="background:#607d8b">欠</div> 欠勤</div>
+  </div>
+
+  <div class="shift-table-wrapper">
+    <table id="shiftTable"></table>
+  </div>
+
+  <div class="summary" id="summaryEl"></div>
+</div>
+
+<script>
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbweEatSbcgRchmgJOqtVhExrriTFf2SiMrPNVu32up6u_I4I6Mj97DY67cOieWY3IFkpA/exec';
+
+const SHIFTS = [
+  { key: '出', label: '出勤',    color: '#4caf7d' },
+  { key: 'AM', label: '午前のみ', color: '#2196f3' },
+  { key: 'PM', label: '午後のみ', color: '#ff9800' },
+  { key: '特', label: '特別出勤', color: '#9c27b0' },
+  { key: '休', label: '休み',    color: '#f44336' },
+  { key: '有', label: '有給',    color: '#9e9e9e' },
+  { key: '欠', label: '欠勤',    color: '#607d8b' },
+];
+const HOLIDAYS = new Set([
+  '2026-01-01','2026-01-12','2026-02-11','2026-02-23','2026-03-20',
+  '2026-04-29','2026-05-03','2026-05-04','2026-05-05','2026-05-06',
+  '2026-07-20','2026-08-11','2026-09-21','2026-09-23','2026-10-12',
+  '2026-11-03','2026-11-23',
+  '2025-01-01','2025-01-13','2025-02-11','2025-02-23','2025-03-20',
+  '2025-04-29','2025-05-03','2025-05-04','2025-05-05','2025-05-06',
+  '2025-07-21','2025-08-11','2025-09-15','2025-09-23','2025-10-13',
+  '2025-11-03','2025-11-24',
+]);
+
+let staff = [];
+let shiftData = {};
+let cbCounter = 0;
+
+function ym() { return document.getElementById('monthPicker').value; }
+function daysInMonth(m) { const [y,mo]=m.split('-').map(Number); return new Date(y,mo,0).getDate(); }
+function dayOfWeek(m,d) { const [y,mo]=m.split('-').map(Number); return new Date(y,mo-1,d).getDay(); }
+function isHol(m,d) {
+  const [y,mo]=m.split('-').map(Number);
+  return HOLIDAYS.has(`${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`);
+}
+function sk(name,d) { return `${name}_${d}`; }
+
+function showToast(msg, type='success') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = `toast ${type} show`;
+  setTimeout(() => t.className = 'toast', 3000);
+}
+function setLoading(pct) {
+  document.getElementById('loadingBar').style.width = pct + '%';
+  if (pct >= 100) setTimeout(() => document.getElementById('loadingBar').style.width = '0', 500);
+}
+
+function jsonp(params) {
+  return new Promise((resolve, reject) => {
+    const cbName = '__gasCallback' + (cbCounter++);
+    const timeout = setTimeout(() => { delete window[cbName]; reject(new Error('timeout')); }, 15000);
+    window[cbName] = function(data) {
+      clearTimeout(timeout);
+      delete window[cbName];
+      document.getElementById('gasScript')?.remove();
+      resolve(data);
+    };
+    params.callback = cbName;
+    const url = GAS_URL + '?' + Object.entries(params).map(([k,v]) => `${k}=${encodeURIComponent(v)}`).join('&');
+    const script = document.createElement('script');
+    script.id = 'gasScript';
+    script.src = url;
+    script.onerror = () => { clearTimeout(timeout); reject(new Error('読み込みエラー')); };
+    document.head.appendChild(script);
+  });
+}
+
+async function loadStaff() {
+  try {
+    const data = await jsonp({ action: 'readStaff' });
+    staff = data.map(row => ({ name: row[0], color: row[1] || '#c0639a' }));
+  } catch(e) {
+    showToast('スタッフ読み込みエラー', 'error');
+  }
+}
+
+async function loadMonth() {
+  const m = ym();
+  if (!m) return;
+  setLoading(30);
+  try {
+    const data = await jsonp({ action: 'read', month: m });
+    shiftData = data || {};
+    setLoading(100);
+    showToast(`${m} のシフトを読み込みました`);
+  } catch(e) {
+    setLoading(100);
+    showToast('読み込みエラー: ' + e.message, 'error');
+  }
+  renderTable();
+}
+
+function renderTable() {
+  const m = ym();
+  if (!m) return;
+  const days = daysInMonth(m);
+  const DN = ['日','月','火','水','木','金','土'];
+  let html = '<thead><tr><th style="min-width:90px">スタッフ</th>';
+  for (let d=1;d<=days;d++) {
+    const dow=dayOfWeek(m,d), hol=isHol(m,d);
+    const cls=(dow===0||hol)?'date-header sun-col':dow===6?'date-header sat-col':'date-header';
+    html += `<th class="${cls}">${d}<br><small>${DN[dow]}</small></th>`;
+  }
+  html += '<th>出勤数</th></tr></thead><tbody>';
+
+  staff.forEach(s => {
+    let work=0;
+    html += `<tr><td class="staff-name"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${s.color};margin-right:5px"></span>${s.name}</td>`;
+    for (let d=1;d<=days;d++) {
+      const dow=dayOfWeek(m,d), hol=isHol(m,d);
+      const isSun=dow===0||hol, isSat=dow===6;
+      const cellCls='shift-cell'+(isSun?' sun-cell':isSat?' sat-cell':'');
+      const val=shiftData[sk(s.name,d)]||'';
+      const sh=SHIFTS.find(x=>x.key===val);
+      if(['出','AM','PM','特'].includes(val)) work++;
+      const badge=sh&&sh.key?`<span class="shift-badge" style="background:${sh.color}">${sh.key}</span>`:'';
+      html += `<td class="${cellCls}">${badge}</td>`;
+    }
+    html += `<td class="count-cell">${work}</td></tr>`;
+  });
+
+  html += '<tr><td class="staff-name" style="font-size:11px;color:#aaa">出勤人数</td>';
+  for (let d=1;d<=days;d++) {
+    const cnt=staff.filter(s=>['出','AM','PM','特'].includes(shiftData[sk(s.name,d)]||'')).length;
+    html += `<td style="font-size:11px;color:#888;background:#fafafa">${cnt||''}</td>`;
+  }
+  html += '<td></td></tr></tbody>';
+  document.getElementById('shiftTable').innerHTML = html;
+  renderSummary(m, days);
+}
+
+function renderSummary(m, days) {
+  document.getElementById('summaryEl').innerHTML = staff.map(s => {
+    let work=0,off=0,paid=0,absent=0;
+    for(let d=1;d<=days;d++){
+      const v=shiftData[sk(s.name,d)]||'';
+      if(['出','AM','PM','特'].includes(v))work++;
+      else if(v==='休')off++;
+      else if(v==='有')paid++;
+      else if(v==='欠')absent++;
+    }
+    return `<div class="summary-card">
+      <div class="s-label">${s.name}</div>
+      <div class="s-value">${work}<span style="font-size:13px;font-weight:normal">日</span></div>
+      <div class="s-detail">休:${off}　有:${paid}　欠:${absent}</div>
+    </div>`;
+  }).join('');
+}
+
+(async function init(){
+  const now=new Date();
+  document.getElementById('monthPicker').value=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
+  setLoading(20);
+  await loadStaff();
+  setLoading(60);
+  await loadMonth();
+})();
+</script>
+</body>
+</html>
